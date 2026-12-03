@@ -1,0 +1,22 @@
+services:
+  warera-bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: warera-discord-bot:latest
+    container_name: warera-discord-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      TZ: Asia/Jakarta
+      DEPLOY_COMMANDS_ON_START: ${DEPLOY_COMMANDS_ON_START:-true}
+    volumes:
+      # Mount folder assets agar update gambar senjata/equipment langsung terbaca tanpa rebuild image
+      - ./assets:/app/assets:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
