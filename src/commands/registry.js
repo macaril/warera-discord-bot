@@ -114,7 +114,7 @@ export function buildHelpPayload(category = 'economy') {
     'Lihat & hapus daftar custom price alert aktif milik Anda.',
     '',
     `▸ **\`/alertchannel\`** **\`[channel]\`** (\`${prefix}alertchannel\`)`,
-    'Atur channel notifikasi pasar ±2.5% (`@everyone` cek tiap 30 menit).',
+    'Atur channel notifikasi pasar ±2.5% (`@🪖︲Pemain WarEra` cek tiap 30 menit).',
     '',
     '🏭  **𝙿𝙰𝙱𝚁𝙸𝙺 & 𝙿𝚁𝙾𝙳𝚄𝙺𝚂𝙸**',
     `▸ **\`/ae\`** **\`[level]\`** (\`${prefix}ae\`)`,
@@ -570,7 +570,7 @@ export const COMMANDS = [
     aliases: ['setalertchannel'],
     slash: new SlashCommandBuilder()
       .setName('alertchannel')
-      .setDescription('Atur channel untuk notifikasi otomatis pergerakan harga ±2.5% (@everyone)')
+      .setDescription('Atur channel untuk notifikasi otomatis pergerakan harga ±2.5% (@🪖︲Pemain WarEra)')
       .addChannelOption((o) =>
         o
           .setName('channel')
@@ -578,7 +578,7 @@ export const COMMANDS = [
           .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
       )
       .addBooleanOption((o) =>
-        o.setName('nonaktifkan').setDescription('Set true untuk mematikan alert otomatis @everyone di server ini')
+        o.setName('nonaktifkan').setDescription('Set true untuk mematikan alert otomatis @🪖︲Pemain WarEra di server ini')
       ),
     runSlash: async (i) => {
       if (i.options.getBoolean('nonaktifkan')) {

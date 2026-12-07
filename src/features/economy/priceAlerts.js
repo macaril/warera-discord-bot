@@ -80,7 +80,7 @@ export function registerFallbackGuildChannel(guildId, channelId) {
 }
 
 /**
- * Explicitly set or disable the global ±2.5% @everyone alert channel for a guild.
+ * Explicitly set or disable the global ±2.5% @🪖︲Pemain WarEra alert channel for a guild.
  */
 export function configureAlertChannel(guildId, channelIdOrOff) {
   if (!guildId) {
@@ -93,7 +93,7 @@ export function configureAlertChannel(guildId, channelIdOrOff) {
       .setColor(0x64748b)
       .setTitle('🔕 Notifikasi Global Market Alert Dinonaktifkan')
       .setDescription(
-        'Alert otomatis `@everyone` (±2.5%) telah dinonaktifkan untuk server ini.\nKetik `/alertchannel` atau `!alertchannel` di channel tujuan kapan saja untuk mengaktifkannya kembali.'
+        'Alert otomatis `@🪖︲Pemain WarEra` (±2.5%) telah dinonaktifkan untuk server ini.\nKetik `/alertchannel` atau `!alertchannel` di channel tujuan kapan saja untuk mengaktifkannya kembali.'
       );
     return { embeds: [embed] };
   }
@@ -114,7 +114,7 @@ export function configureAlertChannel(guildId, channelIdOrOff) {
     .setDescription(
       [
         `Channel <#${channelIdOrOff}> berhasil ditetapkan sebagai channel **Global Market Alert**!`,
-        `• **Ambang Pergerakan:** \`±${thresh}%\` (tag \`@everyone\`)`,
+        `• **Ambang Pergerakan:** \`±${thresh}%\` (tag \`@🪖︲Pemain WarEra\`)`,
         `• **Interval Cek Pasar:** Setiap \`${intervalMin} menit\` (hemat request API, mengecek transaksi Buy & Sell aktual)`,
       ].join('\n')
     );
@@ -417,7 +417,7 @@ export async function removeUserPriceAlert(userId, targetArg = 'all') {
 }
 
 /**
- * Resolve list of target Discord channel IDs for global @everyone ±2.5% alerts.
+ * Resolve list of target Discord channel IDs for global @🪖︲Pemain WarEra ±2.5% alerts.
  */
 function getGlobalAlertChannelIds() {
   const channelSet = new Set();
@@ -438,7 +438,7 @@ function getGlobalAlertChannelIds() {
 /**
  * Execute one 30-minute check cycle:
  * 1. Fetch 30m executed transactions (Buy & Sell) + orderbook snapshot.
- * 2. Check global ±2.5% movers -> notify @everyone in configured alert channels.
+ * 2. Check global ±2.5% movers -> notify @🪖︲Pemain WarEra in configured alert channels.
  * 3. Check custom per-user target alerts -> notify & tag <@userId> when triggered.
  */
 export async function runMarketAlertCheckCycle(client) {
@@ -450,7 +450,7 @@ export async function runMarketAlertCheckCycle(client) {
     const thresholdPct = getThresholdPct();
     const intervalMin = getIntervalMinutes();
 
-    // ================= 1. GLOBAL ±2.5% MOVERS (@everyone) =================
+    // ================= 1. GLOBAL ±2.5% MOVERS (@🪖︲Pemain WarEra) =================
     const gainers = [];
     const losers = [];
     let storeChanged = false;
@@ -527,7 +527,7 @@ export async function runMarketAlertCheckCycle(client) {
         if (ch?.isTextBased?.()) {
           await ch
             .send({
-              content: `🚨 @everyone **Market Price Alert (±${thresholdPct}%)!**`,
+              content: `🚨 @🪖︲Pemain WarEra **Market Price Alert (±${thresholdPct}%)!**`,
               embeds: [globalEmbed],
               allowedMentions: { parse: ['everyone'] },
             })
@@ -647,7 +647,7 @@ export function startMarketAlertMonitor(client) {
   const intervalMs = intervalMin * 60_000;
 
   console.log(
-    `🔔 Market Alert Monitor aktif: cek transaksi Buy/Sell setiap ${intervalMin} menit (Global ±${getThresholdPct()}% @everyone & Custom User Alert)`
+    `🔔 Market Alert Monitor aktif: cek transaksi Buy/Sell setiap ${intervalMin} menit (Global ±${getThresholdPct()}% @🪖︲Pemain WarEra & Custom User Alert)`
   );
 
   // Initial baseline sync shortly after Discord client is ready

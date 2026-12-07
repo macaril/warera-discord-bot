@@ -261,7 +261,7 @@ export async function buildOrderBook(itemQuery) {
   // and merges the 1-2 PNG pages into a side-by-side gallery BELOW the text!
   const mainEmbed = new EmbedBuilder()
     .setColor(0xf472b6)
-    .setTitle(`🌸 📒 Order Book — ${titleName} 🌸`)
+    .setTitle(` 📒 Order Book — ${titleName} `)
     .setURL(sharedUrl)
     .setDescription(description);
 
