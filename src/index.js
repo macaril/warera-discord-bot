@@ -24,6 +24,11 @@ import {
   buildFactoryIncome,
 } from './features/economy/productionAndCraft.js';
 import {
+  registerFallbackGuildChannel,
+  removeUserPriceAlert,
+  startMarketAlertMonitor,
+} from './features/economy/priceAlerts.js';
+import {
   buildMuGrowth,
   buildMuLeague,
   buildSpyMu,
@@ -123,6 +128,7 @@ function errorEmbed(err) {
 client.once(Events.ClientReady, (readyClient) => {
   console.log(`✅ Bot aktif sebagai ${readyClient.user.tag}!`);
   console.log(`💡 Prefix aktif: "${PREFIX}" | Auto-delete: ${AUTO_DELETE_MINUTES > 0 ? `${AUTO_DELETE_MINUTES} menit` : 'nonaktif'}`);
+  startMarketAlertMonitor(readyClient);
 });
 
 // ================= PREFIX COMMAND HANDLER =================
@@ -139,6 +145,10 @@ client.on(Events.MessageCreate, async (message) => {
   const cmdName = parts.shift().toLowerCase();
   const cmd = COMMAND_MAP.get(cmdName);
   if (!cmd) return;
+
+  if (message.guildId && message.channelId) {
+    registerFallbackGuildChannel(message.guildId, message.channelId);
+  }
 
   try {
     await message.channel.sendTyping();
@@ -161,6 +171,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.isChatInputCommand()) {
       const cmd = COMMAND_MAP.get(interaction.commandName);
       if (!cmd) return;
+      if (interaction.guildId && interaction.channelId) {
+        registerFallbackGuildChannel(interaction.guildId, interaction.channelId);
+      }
       await interaction.deferReply();
       const payload = await cmd.runSlash(interaction);
       const followUps = await sendSafeSlashReply(interaction, payload);
@@ -323,6 +336,20 @@ client.on(Events.InteractionCreate, async (interaction) => {
           parseInt(bonusStr, 10) || 70
         );
         await interaction.editReply(splitSafeDiscordPayloads(payload)[0]);
+        return;
+      }
+
+      if (id.startsWith('alert_clear:')) {
+        const ownerId = id.split(':')[1];
+        if (interaction.user.id !== ownerId) {
+          await interaction.reply({
+            content: '⚠️ Anda hanya dapat menghapus daftar alert milik Anda sendiri.',
+            ephemeral: true,
+          });
+          return;
+        }
+        const payload = await removeUserPriceAlert(ownerId, 'all');
+        await interaction.update(payload);
         return;
       }
 

@@ -12,9 +12,13 @@ services:
       NODE_ENV: production
       TZ: Asia/Jakarta
       DEPLOY_COMMANDS_ON_START: ${DEPLOY_COMMANDS_ON_START:-true}
+      ALERT_INTERVAL_MINUTES: ${ALERT_INTERVAL_MINUTES:-30}
+      GLOBAL_ALERT_THRESHOLD_PCT: ${GLOBAL_ALERT_THRESHOLD_PCT:-2.5}
     volumes:
       # Mount folder assets agar update gambar senjata/equipment langsung terbaca tanpa rebuild image
       - ./assets:/app/assets:ro
+      # Mount folder data agar custom alert user & baseline harga 30 menit tersimpan permanen
+      - ./data:/app/data
     logging:
       driver: json-file
       options:

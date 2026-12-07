@@ -2,6 +2,7 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  ChannelType,
   EmbedBuilder,
   SlashCommandBuilder,
 } from 'discord.js';
@@ -21,6 +22,12 @@ import {
   buildTopGainersLosers,
   buildTopHolders,
 } from '../features/economy/marketIntel.js';
+import {
+  addUserPriceAlert,
+  configureAlertChannel,
+  listUserPriceAlerts,
+  removeUserPriceAlert,
+} from '../features/economy/priceAlerts.js';
 import {
   buildAeProfitability,
   buildCountryDonations,
@@ -56,44 +63,117 @@ export function buildHelpPayload(category = 'economy') {
   const prefix = process.env.BOT_PREFIX || '!';
   const isEco = category !== 'war';
 
-  const ecoLines = [
-    `• \`/spy <username> [days]\` atau \`${prefix}spy <user> [1-30]\` — Cek wealth, damage, last online & perbandingan hari sebelumnya`,
-    `• \`/trade <username> [period]\` atau \`${prefix}trade <user> [days/alltime]\` — Ringkasan jual/beli, P/L, & Top 3 untung/rugi`,
-    `• \`/stock <username> [days]\` atau \`${prefix}stock <user> [1-7]\` — Rata-rata harga beli stok belum terjual`,
-    `• \`/holders <item> [days]\` atau \`${prefix}holders <item> [1-14]\` — Top 10 penimbun item + avg buy & P/L`,
-    `• \`/orderbook <item>\` atau \`${prefix}ob <item>\` — Order book buy/sell item`,
-    `• \`/queue <username> <item> [side]\` atau \`${prefix}pos <user> <item> [buy/sell]\` — Posisi antrean order pemain`,
-    `• \`/orders <username> [item]\` atau \`${prefix}orders <user> [item]\` — Semua open order pemain & posisi antrean`,
-    `• \`/history <item> [days]\` atau \`${prefix}history <item> [1-30]\` — Grafik harga PNG & jam terbaik jual`,
-    `• \`/movers [range]\` atau \`${prefix}movers [6h/1d/7d]\` — Top 5 item naik & turun tertinggi`,
-    `• \`/pnl <username> [days] [choose]\` atau \`${prefix}pnl <user> [1-7] [choose]\` — P&L harian jual/craft equipment`,
-    `• \`/market\` atau \`${prefix}market\` — Spread, volume 24j & best buy/sell semua item`,
-    `• \`/ae [level]\` atau \`${prefix}ae [1-7]\` — Item paling profit untuk Automated Engine`,
-    `• \`/factory <username> [item]\` atau \`${prefix}factory <user> [item]\` — Pendapatan harian pabrik (AE + NPC + Selfwork)`,
-    `• \`/moves <username>\` atau \`${prefix}moves <user>\` — Rekomendasi pindah/tukar karyawan (gambar PNG)`,
-    `• \`/items\` atau \`${prefix}items\` — Daftar seluruh kode item & harga pasar`,
-    `• \`/donation <country> [weeks]\` atau \`${prefix}donation <negara> [1-4]\` — Ranking donasi negara & grafik harian (PNG)`,
-    `• \`/craft [rarity] [choose]\` atau \`${prefix}craft\` — Kalkulator crafting & dismantle equipment`,
-  ];
+  const ecoDescription = [
+    'Panduan intelijen pasar, portofolio pemain, pabrik produksi, dan price alert otomatis.',
+    `> Mendukung Slash Command (\`/\`) maupun Prefix Command (\`${prefix}\`)`,
+    '',
+    '🕵️  **𝙿𝙴𝙼𝙰𝙸𝙽 & 𝙿𝙾𝚁𝚃𝙾𝙵𝙾𝙻𝙸𝙾**',
+    `▸ **\`/spy\`** **\`<user>\`** **\`[hari]\`** (\`${prefix}spy\`)`,
+    'Cek wealth, damage, last online, & komparasi hari sebelumnya.',
+    '',
+    `▸ **\`/trade\`** **\`<user>\`** **\`[periode]\`** (\`${prefix}trade\`)`,
+    'Ringkasan jual/beli komoditas, P/L, & Top 3 item untung/rugi.',
+    '',
+    `▸ **\`/stock\`** **\`<user>\`** **\`[hari]\`** (\`${prefix}stock\`)`,
+    'Cek rata-rata harga beli stok komoditas yang belum terjual.',
+    '',
+    `▸ **\`/pnl\`** **\`<user>\`** **\`[hari]\`** **\`[choose]\`** (\`${prefix}pnl\`)`,
+    'Hitung P&L harian jual & craft equipment di Item Market.',
+    '',
+    '📊  **𝙼𝙰𝚁𝙺𝙴𝚃 & 𝙾𝚁𝙳𝙴𝚁 𝙱𝙾𝙾𝙺**',
+    `▸ **\`/market\`** (\`${prefix}market\`)`,
+    'Analisis tekanan Buy/Sell (g/h), rasio pasar, & spread semua item.',
+    '',
+    `▸ **\`/orderbook\`** **\`<item>\`** (\`${prefix}ob\`)`,
+    'Lihat kedalaman order book Buy & Sell beserta tabel visual PNG.',
+    '',
+    `▸ **\`/queue\`** **\`<user>\`** **\`<item>\`** **\`[side]\`** (\`${prefix}pos\`)`,
+    'Cek posisi antrean order spesifik milik pemain di pasar.',
+    '',
+    `▸ **\`/orders\`** **\`<user>\`** **\`[item]\`** (\`${prefix}orders\`)`,
+    'Daftar seluruh open order aktif milik pemain beserta antreannya.',
+    '',
+    `▸ **\`/holders\`** **\`<item>\`** **\`[hari]\`** (\`${prefix}holders\`)`,
+    'Top 10 penimbun (stockpilers) item beserta rata-rata harga beli.',
+    '',
+    `▸ **\`/history\`** **\`<item>\`** **\`[hari]\`** (\`${prefix}history\`)`,
+    'Grafik riwayat harga PNG & rekomendasi jam terbaik untuk jual.',
+    '',
+    `▸ **\`/movers\`** **\`[rentang]\`** (\`${prefix}movers\`)`,
+    'Top 5 item kenaikan tertinggi & penurunan terdalam.',
+    '',
+    `▸ **\`/items\`** (\`${prefix}items\`)`,
+    'Daftar lengkap seluruh kode item WarEra beserta harga pasar.',
+    '',
+    '🔔  **𝙿𝚁𝙸𝙲𝙴 𝙰𝙻𝙴𝚁𝚃 & 𝙽𝙾𝚃𝙸𝙵𝙸𝙺𝙰𝚂𝙸**',
+    `▸ **\`/alert\`** **\`<item>\`** **\`<harga>\`** (\`${prefix}alert\`)`,
+    'Pasang pengingat harga item (tag otomatis saat harga tersentuh).',
+    `*Contoh:* \`${prefix}alert iron 0.89\``,
+    '',
+    `▸ **\`/alerts\`** (\`${prefix}alerts\`)`,
+    'Lihat & hapus daftar custom price alert aktif milik Anda.',
+    '',
+    `▸ **\`/alertchannel\`** **\`[channel]\`** (\`${prefix}alertchannel\`)`,
+    'Atur channel notifikasi pasar ±2.5% (`@everyone` cek tiap 30 menit).',
+    '',
+    '🏭  **𝙿𝙰𝙱𝚁𝙸𝙺 & 𝙿𝚁𝙾𝙳𝚄𝙺𝚂𝙸**',
+    `▸ **\`/ae\`** **\`[level]\`** (\`${prefix}ae\`)`,
+    'Urutan item paling profit untuk Automated Engine (AE Lv. 1–7).',
+    '',
+    `▸ **\`/factory\`** **\`<user>\`** **\`[item]\`** (\`${prefix}factory\`)`,
+    'Estimasi pendapatan harian pabrik (AE + NPC + Self-Work).',
+    '',
+    `▸ **\`/moves\`** **\`<user>\`** (\`${prefix}moves\`)`,
+    'Saran rotasi/tukar karyawan antar pabrik (gambar PNG).',
+    '',
+    `▸ **\`/craft\`** **\`[rarity]\`** **\`[choose]\`** (\`${prefix}craft\`)`,
+    'Kalkulator biaya crafting & hasil dismantle equipment.',
+    '',
+    `▸ **\`/donation\`** **\`<negara>\`** **\`[minggu]\`** (\`${prefix}donation\`)`,
+    'Ranking donasi kas negara & grafik harian (gambar PNG).',
+  ].join('\n');
 
-  const warLines = [
-    `• \`/build <username> <soldier/looter>\` atau \`${prefix}build <username> <soldier/looter>\` — Simulasi 3 Build Optimal (contoh: \`${prefix}build macaril soldier\`)`,
-    `• \`/idcard <username>\` atau \`${prefix}idcard <user>\` — Kartu identitas tempur: vitals, gear, stats & potensi damage`,
-    `• \`/mu <mu_name>\` atau \`${prefix}mu <nama_mu>\` — Spy MU: aktivitas, HP, hunger, build & tombol simulasi bonus`,
-    `• \`/mugrowth <mu_name>\` atau \`${prefix}mugrowth <nama_mu>\` — Pertumbuhan damage & wealth harian tiap anggota MU`,
-    `• \`/league [mu_name]\` atau \`${prefix}league [nama_mu]\` — Klasemen liga mingguan MU, promosi/degradasi & jatah hadiah`,
-    `• \`/war <country> [opponent]\` atau \`${prefix}war <negara> [vs <negara2>]\` — Live War Card interaktif (Refresh, Switch, Delete)`,
-    `• \`/wars\` atau \`${prefix}wars\` — Daftar semua perang aktif saat ini + menu buka Live War Card`,
-    `• \`/contracts [mu_name]\` atau \`${prefix}contracts [nama_mu]\` — Lelang kontrak mercenary terbuka & status kelayakan bid`,
-    `• \`/mercdmg <country> [opponent]\` atau \`${prefix}mercdmg <negara> [vs <negara2>]\` — Estimasi sisa damage kontrak mercenary & proyeksi ronde`,
-  ];
+  const warDescription = [
+    'Panduan perintah tempur, manajemen Military Unit (MU), dan kontrak mercenary.',
+    `> Mendukung Slash Command (\`/\`) maupun Prefix Command (\`${prefix}\`)`,
+    '',
+    '👤  **𝙺𝙰𝚁𝙰𝙺𝚃𝙴𝚁 & 𝙱𝚄𝙸𝙻𝙳**',
+    `▸ **\`/build\`** **\`<user>\`** **\`<role>\`** (\`${prefix}build\`)`,
+    'Simulasi 3 build optimal untuk soldier atau looter.',
+    `*Contoh:* \`${prefix}build macaril soldier\``,
+    '',
+    `▸ **\`/idcard\`** **\`<user>\`** (\`${prefix}idcard\`)`,
+    'Cek kartu identitas tempur (vitals, gear, stats, & potensi damage).',
+    '',
+    '🛡️  **𝙼𝙸𝙻𝙸𝚃𝙰𝚁𝚈 𝚄𝙽𝙸𝚃 (𝙼𝚄) & 𝙻𝙸𝙶𝙰**',
+    `▸ **\`/mu\`** **\`<nama_mu>\`** (\`${prefix}mu\`)`,
+    'Spy MU: cek aktivitas, HP, hunger, build, & simulasi bonus.',
+    '',
+    `▸ **\`/mugrowth\`** **\`<nama_mu>\`** (\`${prefix}mugrowth\`)`,
+    'Pantau pertumbuhan damage & wealth harian tiap anggota MU.',
+    '',
+    `▸ **\`/league\`** **\`[nama_mu]\`** (\`${prefix}league\`)`,
+    'Cek klasemen liga mingguan MU, promosi/degradasi, & jatah hadiah.',
+    '',
+    '🔥  **𝙿𝙴𝚁𝙰𝙽𝙶 & 𝙺𝙾𝙽𝚃𝚁𝙰𝙺**',
+    `▸ **\`/war\`** **\`<negara>\`** **\`[lawan]\`** (\`${prefix}war\`)`,
+    'Tampilkan Live War Card interaktif (Refresh, Switch, Delete).',
+    '',
+    `▸ **\`/wars\`** (\`${prefix}wars\`)`,
+    'Daftar semua perang aktif saat ini beserta menu Live War Card.',
+    '',
+    `▸ **\`/contracts\`** **\`[nama_mu]\`** (\`${prefix}contracts\`)`,
+    'Cek lelang kontrak mercenary terbuka & status kelayakan bid.',
+    '',
+    `▸ **\`/mercdmg\`** **\`<negara>\`** **\`[lawan]\`** (\`${prefix}mercdmg\`)`,
+    'Estimasi sisa damage kontrak mercenary & proyeksi ronde.',
+  ].join('\n');
 
   const embed = new EmbedBuilder()
     .setColor(isEco ? 0x10b981 : 0xef4444)
-    .setTitle(isEco ? '💰 WarEra Bot — Economy Guide' : '⚔️ WarEra Bot — War Guide')
-    .setDescription((isEco ? ecoLines : warLines).join('\n'))
-    .setFooter({ text: `Mendukung Slash Command (/) maupun Prefix Command (${prefix})` })
-    .setTimestamp();
+    .setTitle(isEco ? '💰  WarEra Bot  —  Economy Guide' : '⚔️  WarEra Bot  —  War Guide')
+    .setDescription(isEco ? ecoDescription : warDescription)
+    .setFooter({ text: 'IDNS-Bot • <wajib> = harus diisi | [opsional] = boleh dikosongkan' });
 
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder()
@@ -395,6 +475,126 @@ export const COMMANDS = [
       const isChoose = args.some((a) => a.toLowerCase() === 'choose');
       const rarity = args.find((a) => a.toLowerCase() !== 'choose') || 'all';
       return buildCraftingCalculator(rarity, isChoose);
+    },
+  },
+  {
+    name: 'alert',
+    aliases: ['pricealert', 'setalert'],
+    slash: new SlashCommandBuilder()
+      .setName('alert')
+      .setDescription('Pasang pengingat harga item (tag otomatis saat harga menyentuh target)')
+      .addStringOption((o) =>
+        o.setName('item').setDescription('Kode atau nama item (contoh: iron, bread, scraps)').setRequired(true)
+      )
+      .addNumberOption((o) =>
+        o.setName('harga').setDescription('Target harga (contoh: 0.89)').setRequired(true)
+      )
+      .addStringOption((o) =>
+        o
+          .setName('kondisi')
+          .setDescription('Opsional: paksa arah kondisi harga (default otomatis dari harga sekarang)')
+          .addChoices(
+            { name: '📉 Saat turun ke / di bawah harga target (≤)', value: 'below' },
+            { name: '📈 Saat naik ke / di atas harga target (≥)', value: 'above' }
+          )
+      ),
+    runSlash: (i) =>
+      addUserPriceAlert({
+        userId: i.user.id,
+        username: i.user.username,
+        guildId: i.guildId,
+        channelId: i.channelId,
+        itemQuery: i.options.getString('item', true),
+        priceInput: i.options.getNumber('harga', true),
+        explicitDir: i.options.getString('kondisi') || null,
+      }),
+    runPrefix: (args, msg) => {
+      if (!args.length || args[0].toLowerCase() === 'list') {
+        return listUserPriceAlerts(msg.author.id, msg.author.username);
+      }
+      const first = args[0].toLowerCase();
+      if (['hapus', 'del', 'delete', 'remove', 'clear'].includes(first)) {
+        return removeUserPriceAlert(msg.author.id, args.slice(1).join(' ') || 'all');
+      }
+      if (args.length < 2) {
+        throw new Error('Format: `!alert <item> <harga>` (contoh: `!alert iron 0.89` atau `!alert hapus all`)');
+      }
+      const tokens = [...args];
+      const priceInput = tokens.pop();
+      let explicitDir = null;
+      const lastOp = tokens[tokens.length - 1]?.toLowerCase();
+      if (['<=', '<', 'below', 'turun'].includes(lastOp) && tokens.length > 1) {
+        tokens.pop();
+        explicitDir = 'below';
+      } else if (['>=', '>', 'above', 'naik'].includes(lastOp) && tokens.length > 1) {
+        tokens.pop();
+        explicitDir = 'above';
+      }
+      const itemQuery = tokens.join(' ');
+      return addUserPriceAlert({
+        userId: msg.author.id,
+        username: msg.author.username,
+        guildId: msg.guildId,
+        channelId: msg.channelId,
+        itemQuery,
+        priceInput,
+        explicitDir,
+      });
+    },
+  },
+  {
+    name: 'alerts',
+    aliases: ['myalerts'],
+    slash: new SlashCommandBuilder()
+      .setName('alerts')
+      .setDescription('Lihat daftar atau hapus custom price alert milik Anda')
+      .addStringOption((o) =>
+        o.setName('hapus').setDescription('Opsional: isi ID alert, kode item, atau ketik all untuk menghapus')
+      ),
+    runSlash: (i) => {
+      const toDel = i.options.getString('hapus');
+      if (toDel) return removeUserPriceAlert(i.user.id, toDel);
+      return listUserPriceAlerts(i.user.id, i.user.username);
+    },
+    runPrefix: (args, msg) => {
+      if (!args.length) return listUserPriceAlerts(msg.author.id, msg.author.username);
+      const first = args[0].toLowerCase();
+      const target = ['hapus', 'del', 'delete', 'remove'].includes(first)
+        ? args.slice(1).join(' ') || 'all'
+        : args.join(' ');
+      return removeUserPriceAlert(msg.author.id, target);
+    },
+  },
+  {
+    name: 'alertchannel',
+    aliases: ['setalertchannel'],
+    slash: new SlashCommandBuilder()
+      .setName('alertchannel')
+      .setDescription('Atur channel untuk notifikasi otomatis pergerakan harga ±2.5% (@everyone)')
+      .addChannelOption((o) =>
+        o
+          .setName('channel')
+          .setDescription('Pilih channel tujuan (kosongkan untuk menggunakan channel ini)')
+          .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+      )
+      .addBooleanOption((o) =>
+        o.setName('nonaktifkan').setDescription('Set true untuk mematikan alert otomatis @everyone di server ini')
+      ),
+    runSlash: async (i) => {
+      if (i.options.getBoolean('nonaktifkan')) {
+        return configureAlertChannel(i.guildId, 'off');
+      }
+      const targetCh = i.options.getChannel('channel')?.id || i.channelId;
+      return configureAlertChannel(i.guildId, targetCh);
+    },
+    runPrefix: async (args, msg) => {
+      const arg0 = args[0]?.trim().toLowerCase();
+      if (arg0 === 'off' || arg0 === 'disable' || arg0 === 'nonaktif') {
+        return configureAlertChannel(msg.guildId, 'off');
+      }
+      const mentionMatch = args[0]?.match(/^<#(\d+)>$|^(\d{15,22})$/);
+      const targetCh = mentionMatch ? mentionMatch[1] || mentionMatch[2] : msg.channelId;
+      return configureAlertChannel(msg.guildId, targetCh);
     },
   },
 
