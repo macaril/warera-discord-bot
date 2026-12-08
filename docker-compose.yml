@@ -17,10 +17,15 @@ services:
     volumes:
       # Mount folder assets agar update gambar senjata/equipment langsung terbaca tanpa rebuild image
       - ./assets:/app/assets:ro
-      # Mount folder data agar custom alert user & baseline harga 30 menit tersimpan permanen
-      - ./data:/app/data
+      # Gunakan Named Volume tetap (warera_bot_data) agar permission Linux (USER node) aman
+      # dan data alerts.json TIDAK hilang saat rebuild / git pull / redeploy!
+      - warera_bot_data:/app/data
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
+
+volumes:
+  warera_bot_data:
+    name: warera_bot_data

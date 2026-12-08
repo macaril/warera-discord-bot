@@ -13,7 +13,9 @@ import { fmtInt, fmtItem, fmtNum, fmtPct } from '../../utils/format.js';
 import { prettyItemName } from './marketIntel.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.resolve(__dirname, '../../../data');
+const DATA_DIR = process.env.ALERT_DATA_DIR
+  ? path.resolve(process.env.ALERT_DATA_DIR)
+  : path.resolve(__dirname, '../../../data');
 const STORE_PATH = path.join(DATA_DIR, 'alerts.json');
 
 const DEFAULT_INTERVAL_MIN = 30;
@@ -55,14 +57,21 @@ function loadStore() {
 
 let store = loadStore();
 
-function saveStore() {
+function saveStore({ throwOnError = false } = {}) {
   try {
     if (!fs.existsSync(DATA_DIR)) {
       fs.mkdirSync(DATA_DIR, { recursive: true });
     }
-    fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf8');
+    const tmpPath = `${STORE_PATH}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), 'utf8');
+    fs.renameSync(tmpPath, STORE_PATH);
   } catch (err) {
-    console.error('⚠️ Gagal menyimpan data/alerts.json:', err.message);
+    console.error(`❌ Gagal menyimpan ${STORE_PATH}:`, err.message);
+    if (throwOnError) {
+      throw new Error(
+        `Gagal menyimpan data alert ke penyimpanan permanen (\`${STORE_PATH}\`): ${err.message}. Pastikan volume \`/app/data\` writable.`
+      );
+    }
   }
 }
 
@@ -103,7 +112,7 @@ export function configureAlertChannel(guildId, channelIdOrOff) {
     explicit: true,
     disabled: false,
   };
-  saveStore();
+  saveStore({ throwOnError: true });
 
   const intervalMin = getIntervalMinutes();
   const thresh = getThresholdPct();
@@ -295,7 +304,12 @@ export async function addUserPriceAlert({
 
   store.userAlerts.push(alertObj);
   if (guildId && channelId) registerFallbackGuildChannel(guildId, channelId);
-  saveStore();
+  try {
+    saveStore({ throwOnError: true });
+  } catch (err) {
+    store.userAlerts = store.userAlerts.filter((a) => a.id !== alertObj.id);
+    throw err;
+  }
 
   const condLabel =
     direction === 'below'
@@ -402,7 +416,7 @@ export async function removeUserPriceAlert(userId, targetArg = 'all') {
   }
 
   const removedCount = before - store.userAlerts.length;
-  saveStore();
+  saveStore({ throwOnError: true });
 
   const embed = new EmbedBuilder()
     .setColor(removedCount > 0 ? 0x10b981 : 0xf59e0b)
@@ -525,11 +539,30 @@ export async function runMarketAlertCheckCycle(client) {
       for (const chId of targetChannels) {
         const ch = await client.channels.fetch(chId).catch(() => null);
         if (ch?.isTextBased?.()) {
+          // Resolve real Discord Role ID (<@&id>) so '@🪖︲Pemain WarEra' genuinely pings members!
+          let mentionTag = '@🪖︲Pemain WarEra';
+          let allowedMentions = { parse: ['everyone'] };
+          const envRoleId = process.env.ALERT_ROLE_ID?.trim();
+          if (envRoleId) {
+            mentionTag = `<@&${envRoleId}>`;
+            allowedMentions = { roles: [envRoleId] };
+          } else if (ch.guild?.roles) {
+            const roles = await ch.guild.roles.fetch().catch(() => ch.guild.roles.cache);
+            const targetRole = roles?.find((r) => {
+              const nm = String(r.name || '').trim().toLowerCase();
+              return nm === '🪖︲pemain warera' || nm.includes('pemain warera');
+            });
+            if (targetRole) {
+              mentionTag = `<@&${targetRole.id}>`;
+              allowedMentions = { roles: [targetRole.id] };
+            }
+          }
+
           await ch
             .send({
-              content: `🚨 @🪖︲Pemain WarEra  **Market Price Alert (±${thresholdPct}%)!**`,
+              content: `🚨 ${mentionTag} **Market Price Alert (±${thresholdPct}%)!**`,
               embeds: [globalEmbed],
-              allowedMentions: { parse: ['everyone'] },
+              allowedMentions,
             })
             .catch((e) => console.warn(`⚠️ Gagal kirim global alert ke channel ${chId}:`, e.message));
         }
@@ -646,6 +679,9 @@ export function startMarketAlertMonitor(client) {
   const intervalMin = getIntervalMinutes();
   const intervalMs = intervalMin * 60_000;
 
+  console.log(
+    `💾 Alert Store: ${STORE_PATH} (${store.userAlerts.length} custom alert aktif dimuat)`
+  );
   console.log(
     `🔔 Market Alert Monitor aktif: cek transaksi Buy/Sell setiap ${intervalMin} menit (Global ±${getThresholdPct()}% @🪖︲Pemain WarEra  & Custom User Alert)`
   );

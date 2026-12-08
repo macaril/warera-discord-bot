@@ -20,10 +20,12 @@ ENV NODE_ENV=production \
 COPY package*.json ./
 RUN npm ci --omit=dev || npm install --omit=dev
 
-# Copy bot source code and default assets, and prepare persistent data dir
+# Copy bot source code and default assets, and prepare persistent data volume owned by node
 COPY src ./src
 COPY assets ./assets
 RUN mkdir -p /app/data && chown -R node:node /app
+
+VOLUME ["/app/data"]
 USER node
 
 # Optionally sync Discord Slash Commands on boot, then start bot with PID 1 signal forwarding
