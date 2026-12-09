@@ -20,6 +20,11 @@ const STORE_PATH = path.join(DATA_DIR, 'alerts.json');
 
 const DEFAULT_INTERVAL_MIN = 30;
 const DEFAULT_THRESHOLD_PCT = 2.5;
+export const DEFAULT_ALERT_ROLE_ID = '1579704098872102942';
+
+export function getAlertRoleId() {
+  return process.env.ALERT_ROLE_ID?.trim() || DEFAULT_ALERT_ROLE_ID;
+}
 
 function getIntervalMinutes() {
   const val = Number(process.env.ALERT_INTERVAL_MINUTES);
@@ -102,7 +107,7 @@ export function configureAlertChannel(guildId, channelIdOrOff) {
       .setColor(0x64748b)
       .setTitle('🔕 Notifikasi Global Market Alert Dinonaktifkan')
       .setDescription(
-        'Alert otomatis `@🪖︲Pemain WarEra ` (±2.5%) telah dinonaktifkan untuk server ini.\nKetik `/alertchannel` atau `!alertchannel` di channel tujuan kapan saja untuk mengaktifkannya kembali.'
+        `Alert otomatis <@&${getAlertRoleId()}> (±2.5%) telah dinonaktifkan untuk server ini.\nKetik \`/alertchannel\` atau \`!alertchannel\` di channel tujuan kapan saja untuk mengaktifkannya kembali.`
       );
     return { embeds: [embed] };
   }
@@ -123,7 +128,7 @@ export function configureAlertChannel(guildId, channelIdOrOff) {
     .setDescription(
       [
         `Channel <#${channelIdOrOff}> berhasil ditetapkan sebagai channel **Global Market Alert**!`,
-        `• **Ambang Pergerakan:** \`±${thresh}%\` (tag \`@🪖︲Pemain WarEra \`)`,
+        `• **Ambang Pergerakan:** \`±${thresh}%\` (tag <@&${getAlertRoleId()}>)`,
         `• **Interval Cek Pasar:** Setiap \`${intervalMin} menit\` (hemat request API, mengecek transaksi Buy & Sell aktual)`,
       ].join('\n')
     );
@@ -535,29 +540,14 @@ export async function runMarketAlertCheckCycle(client) {
         .setFooter({ text: `IDNS-Bot Market Monitor • Cek otomatis per ${intervalMin} menit` })
         .setTimestamp();
 
+      const roleId = getAlertRoleId();
+      const mentionTag = `<@&${roleId}>`;
+      const allowedMentions = { roles: [roleId] };
+
       const targetChannels = getGlobalAlertChannelIds();
       for (const chId of targetChannels) {
         const ch = await client.channels.fetch(chId).catch(() => null);
         if (ch?.isTextBased?.()) {
-          // Resolve real Discord Role ID (<@&id>) so '@🪖︲Pemain WarEra' genuinely pings members!
-          let mentionTag = '@🪖︲Pemain WarEra';
-          let allowedMentions = { parse: ['everyone'] };
-          const envRoleId = process.env.ALERT_ROLE_ID?.trim();
-          if (envRoleId) {
-            mentionTag = `<@&${envRoleId}>`;
-            allowedMentions = { roles: [envRoleId] };
-          } else if (ch.guild?.roles) {
-            const roles = await ch.guild.roles.fetch().catch(() => ch.guild.roles.cache);
-            const targetRole = roles?.find((r) => {
-              const nm = String(r.name || '').trim().toLowerCase();
-              return nm === '🪖︲pemain warera' || nm.includes('pemain warera');
-            });
-            if (targetRole) {
-              mentionTag = `<@&${targetRole.id}>`;
-              allowedMentions = { roles: [targetRole.id] };
-            }
-          }
-
           await ch
             .send({
               content: `🚨 ${mentionTag} **Market Price Alert (±${thresholdPct}%)!**`,
@@ -683,7 +673,7 @@ export function startMarketAlertMonitor(client) {
     `💾 Alert Store: ${STORE_PATH} (${store.userAlerts.length} custom alert aktif dimuat)`
   );
   console.log(
-    `🔔 Market Alert Monitor aktif: cek transaksi Buy/Sell setiap ${intervalMin} menit (Global ±${getThresholdPct()}% @🪖︲Pemain WarEra  & Custom User Alert)`
+    `🔔 Market Alert Monitor aktif: cek transaksi Buy/Sell setiap ${intervalMin} menit (Global ±${getThresholdPct()}% Role <@&${getAlertRoleId()}> & Custom User Alert)`
   );
 
   // Initial baseline sync shortly after Discord client is ready
